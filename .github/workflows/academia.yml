@@ -25,12 +25,17 @@ jobs:
         env:
           FBT_GIT_SUBMODULE_SHALLOW: "1"
         run: |
-          ./fbt TARGET_HW=7 DEBUG=0 COMPACT=1 copro_dist updater_package fap_dist
+          set -o pipefail
+          ./fbt TARGET_HW=7 DEBUG=0 COMPACT=1 copro_dist updater_package fap_dist 2>&1 | tee "$RUNNER_TEMP/build.log" || {
+            grep -E 'error:|undefined reference|Error [0-9]' "$RUNNER_TEMP/build.log" | head -8 | sed 's/^/::error::/' || true
+            exit 1
+          }
           find dist -name "*.tgz" -exec tar -tzf {} \; | grep 'update.fuf'
       - name: Verify packaged applications
         run: |
           source scripts/toolchain/fbtenv.sh
-          python3 academia-tests/bundle.py
+          set -o pipefail
+          python3 academia-tests/bundle.py 2>&1 | sed -u 's/^AssertionError/::error::AssertionError/'
       - uses: actions/upload-artifact@v4
         with:
           name: academia-f7

@@ -67,10 +67,6 @@ void hid_scene_start_on_enter(void* context) {
         app->submenu,
         "Bluetooth Unpairing",
         HidSubmenuIndexRemovePairing,
-    HidSubmenuIndexDers,
-    HidSubmenuIndexMakale,
-    HidSubmenuIndexToplanti,
-    HidSubmenuIndexTez,
         hid_scene_start_submenu_callback,
         app);
 #endif

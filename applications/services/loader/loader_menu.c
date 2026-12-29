@@ -1,4 +1,5 @@
 #include <gui/gui.h>
+#include <string.h>
 #include <gui/view_dispatcher.h>
 #include <gui/modules/menu.h>
 #include <gui/modules/submenu.h>
@@ -109,6 +110,18 @@ static void academia_launch(void* context, uint32_t index) {
     furi_record_close(RECORD_LOADER);
 }
 
+static const char* academia_label(const char* original) {
+    static const char* const labels[][2] = {
+        {"Infrared", "Kizilotesi"}, {"About", "Hakkinda"}, {"Clock & Alarm", "Saat ve Alarm"},
+        {"Desktop", "Masaustu"}, {"Passport", "Pasaport"}, {"Expansion Modules", "Ek Moduller"},
+        {"LCD and Notifications", "Ekran ve Bildirim"}, {"Power", "Guc"},
+        {"Storage", "Depolama"}, {"System", "Sistem"}};
+    for(size_t i = 0; i < sizeof(labels) / sizeof(labels[0]); i++) {
+        if(strcmp(original, labels[i][0]) == 0) return labels[i][1];
+    }
+    return original;
+}
+
 static void loader_menu_build_menu(LoaderMenuApp* app, LoaderMenu* menu) {
     size_t i;
 
@@ -117,7 +130,7 @@ static void loader_menu_build_menu(LoaderMenuApp* app, LoaderMenu* menu) {
     for(i = 0; i < FLIPPER_EXTERNAL_APPS_COUNT; i++) {
         menu_add_item(
             app->primary_menu,
-            FLIPPER_EXTERNAL_APPS[i].name,
+            academia_label(FLIPPER_EXTERNAL_APPS[i].name),
             FLIPPER_EXTERNAL_APPS[i].icon,
             i,
             loader_menu_external_apps_callback,
@@ -127,7 +140,7 @@ static void loader_menu_build_menu(LoaderMenuApp* app, LoaderMenu* menu) {
     for(i = 0; i < FLIPPER_APPS_COUNT; i++) {
         menu_add_item(
             app->primary_menu,
-            FLIPPER_APPS[i].name,
+            academia_label(FLIPPER_APPS[i].name),
             FLIPPER_APPS[i].icon,
             i,
             loader_menu_apps_callback,
@@ -148,7 +161,7 @@ static void loader_menu_build_submenu(LoaderMenuApp* app, LoaderMenu* loader_men
     for(size_t i = 0; i < FLIPPER_SETTINGS_APPS_COUNT; i++) {
         submenu_add_item_ex(
             app->settings_menu,
-            FLIPPER_SETTINGS_APPS[i].name,
+            academia_label(FLIPPER_SETTINGS_APPS[i].name),
             i,
             loader_menu_settings_menu_callback,
             loader_menu);
