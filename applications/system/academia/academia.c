@@ -27,7 +27,6 @@ typedef struct {
     uint8_t mode;
     bool ble;
     bool error;
-    bool splash;
     uint32_t start;
     uint32_t session;
     uint32_t count;
@@ -50,13 +49,6 @@ static void draw(Canvas* c, void* context) {
     char buf[40];
     canvas_clear(c);
     canvas_set_font(c, FontPrimary);
-    if(p.splash) {
-        canvas_draw_frame(c, 3, 3, 122, 58);
-        canvas_draw_str_aligned(c, 64, 25, AlignCenter, AlignCenter, "ACADEMIA");
-        canvas_set_font(c, FontSecondary);
-        canvas_draw_str_aligned(c, 64, 42, AlignCenter, AlignCenter, "Flipper Zero  /  1.5.1");
-        return;
-    }
     canvas_draw_str(c, 2, 10, p.screen == Home ? "Academia" : items[p.selected]);
     canvas_set_font(c, FontSecondary);
     canvas_draw_line(c, 0, 13, 127, 13);
@@ -160,7 +152,7 @@ int32_t academia_app(void* arg) {
     Academia* app = malloc(sizeof(Academia));
     app->lock = furi_mutex_alloc(FuriMutexTypeNormal);
     app->queue = furi_message_queue_alloc(8, sizeof(InputEvent));
-    Panel p = {.splash = true};
+    Panel p = {0};
     uint8_t pref = 0;
     if(saved_struct_load(ROOT "/profile.bin", &pref, 1, 0xAC, 1) && pref < 8) {
         p.mode = pref % 4;
@@ -174,12 +166,10 @@ int32_t academia_app(void* arg) {
     bool active = true;
     while(active) {
         InputEvent e;
-        bool pressed = furi_message_queue_get(app->queue, &e, furi_ms_to_ticks(p.splash ? 600 : 250)) == FuriStatusOk;
+        bool pressed = furi_message_queue_get(app->queue, &e, furi_ms_to_ticks(250)) == FuriStatusOk;
         uint32_t now = furi_get_tick();
         uint32_t elapsed = (now - p.start) / furi_kernel_get_tick_frequency();
-        if(p.splash) {
-            p.splash = false;
-        } else if(!pressed) {
+        if(!pressed) {
             if((p.screen != Observe && p.screen != Focus) || elapsed == p.elapsed) continue;
             p.elapsed = elapsed;
         } else if(e.key == InputKeyBack) {

@@ -37,7 +37,8 @@ static void talk_draw(Canvas* canvas, void* context) {
     snprintf(s, sizeof(s), "%02lu:%02lu", (unsigned long)(t->left / 60), (unsigned long)(t->left % 60));
     canvas_draw_str_aligned(canvas, 64, 24, AlignCenter, AlignCenter, s);
     canvas_draw_frame(canvas, 2, 36, 124, 5);
-    canvas_draw_box(canvas, 3, 37, (122U * t->left) / (60U * t->minutes), 3);
+    uint32_t width = (122U * t->left) / (60U * t->minutes);
+    if(width) canvas_draw_box(canvas, 3, 37, width, 3);
     canvas_set_font(canvas, FontSecondary);
     canvas_draw_str_aligned(canvas, 64, 51, AlignCenter, AlignBottom,
         t->running ? "OK  Duraklat" : (t->left ? "OK  Baslat / devam" : "Bitti  |  OK tekrar"));

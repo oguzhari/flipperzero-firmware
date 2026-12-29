@@ -20,14 +20,37 @@ jobs:
           /tmp/beybik-test
           cc -std=c11 -Wall -Wextra -Werror academia-tests/talk.c -o /tmp/talk-test
           /tmp/talk-test
+          python3 academia-tests/companion_test.py
       - name: Build Flipper Zero
         env:
           FBT_GIT_SUBMODULE_SHALLOW: "1"
         run: |
           ./fbt TARGET_HW=7 DEBUG=0 COMPACT=1 copro_dist updater_package fap_dist
           find dist -name "*.tgz" -exec tar -tzf {} \; | grep 'update.fuf'
+      - name: Verify packaged applications
+        run: |
+          source scripts/toolchain/fbtenv.sh
+          python3 academia-tests/bundle.py
       - uses: actions/upload-artifact@v4
         with:
           name: academia-f7
           path: dist/**/*.tgz
+          if-no-files-found: error
+  companion:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install pyserial==3.5 pyinstaller==6.16.0
+      - run: python academia-tests/companion_test.py
+      - run: python -m PyInstaller --onefile --windowed --paths scripts --name AcademiaCompanion companion/academia.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: AcademiaCompanion-Windows
+          path: dist/AcademiaCompanion.exe
           if-no-files-found: error

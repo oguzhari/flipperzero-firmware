@@ -12,6 +12,10 @@ enum HidSubmenuIndex {
     HidSubmenuIndexMouseClicker,
     HidSubmenuIndexMouseJiggler,
     HidSubmenuIndexRemovePairing,
+    HidSubmenuIndexDers,
+    HidSubmenuIndexMakale,
+    HidSubmenuIndexToplanti,
+    HidSubmenuIndexTez,
 };
 
 static void hid_scene_start_submenu_callback(void* context, uint32_t index) {
@@ -63,10 +67,19 @@ void hid_scene_start_on_enter(void* context) {
         app->submenu,
         "Bluetooth Unpairing",
         HidSubmenuIndexRemovePairing,
+    HidSubmenuIndexDers,
+    HidSubmenuIndexMakale,
+    HidSubmenuIndexToplanti,
+    HidSubmenuIndexTez,
         hid_scene_start_submenu_callback,
         app);
 #endif
 
+    const char* shortcuts[] = {"F5  Ders", "F6  Makale", "F7  Toplanti", "F8  Tez"};
+    for(unsigned i = 0; i < 4; i++) {
+        submenu_add_item(app->submenu, shortcuts[i], HidSubmenuIndexDers + i,
+                         hid_scene_start_submenu_callback, app);
+    }
     submenu_set_selected_item(
         app->submenu, scene_manager_get_scene_state(app->scene_manager, HidSceneStart));
     view_dispatcher_switch_to_view(app->view_dispatcher, HidViewSubmenu);
@@ -77,7 +90,13 @@ bool hid_scene_start_on_event(void* context, SceneManagerEvent event) {
     bool consumed = false;
 
     if(event.type == SceneManagerEventTypeCustom) {
-        if(event.event == HidSubmenuIndexRemovePairing) {
+        if(event.event >= HidSubmenuIndexDers && event.event <= HidSubmenuIndexTez) {
+            const uint16_t codes[] = {
+                HID_KEYBOARD_F5, HID_KEYBOARD_F6, HID_KEYBOARD_F7, HID_KEYBOARD_F8};
+            uint16_t code = codes[event.event - HidSubmenuIndexDers];
+            hid_hal_keyboard_press(app, code);
+            hid_hal_keyboard_release(app, code);
+        } else if(event.event == HidSubmenuIndexRemovePairing) {
             scene_manager_next_scene(app->scene_manager, HidSceneUnpair);
         } else {
             HidView view_id;

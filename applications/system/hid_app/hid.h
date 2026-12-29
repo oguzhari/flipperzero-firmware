@@ -44,7 +44,7 @@ struct Hid {
     Popup* popup;
     View* presenter;
     bool presenting;
-    bool linked;
+    volatile bool linked;
     HidKeynote* hid_keynote;
     HidKeyboard* hid_keyboard;
     HidMedia* hid_media;

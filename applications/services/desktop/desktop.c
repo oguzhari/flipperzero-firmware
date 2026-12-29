@@ -504,6 +504,16 @@ void desktop_api_set_settings(Desktop* instance, const DesktopSettings* settings
  * Application thread
  */
 
+static void academia_welcome(Canvas* canvas, void* context) {
+    UNUSED(context);
+    canvas_clear(canvas);
+    canvas_draw_frame(canvas, 3, 3, 122, 58);
+    canvas_set_font(canvas, FontPrimary);
+    canvas_draw_str_aligned(canvas, 64, 26, AlignCenter, AlignCenter, "ACADEMIA");
+    canvas_set_font(canvas, FontSecondary);
+    canvas_draw_str_aligned(canvas, 64, 43, AlignCenter, AlignCenter, "Flipper Zero  /  1.5.1");
+}
+
 int32_t desktop_srv(void* p) {
     UNUSED(p);
 
@@ -517,6 +527,16 @@ int32_t desktop_srv(void* p) {
     Desktop* desktop = desktop_alloc();
 
     desktop_init_settings(desktop);
+    if(!desktop_pin_code_is_set() && !furi_hal_rtc_get_fault_data() &&
+       furi_hal_version_do_i_belong_here() && !storage_file_exists(desktop->storage, SLIDESHOW_FS_PATH)) {
+        ViewPort* welcome = view_port_alloc();
+        view_port_draw_callback_set(welcome, academia_welcome, NULL);
+        gui_add_view_port(desktop->gui, welcome, GuiLayerFullscreen);
+        furi_delay_ms(600);
+        view_port_enabled_set(welcome, false);
+        gui_remove_view_port(desktop->gui, welcome);
+        view_port_free(welcome);
+    }
 
     scene_manager_next_scene(desktop->scene_manager, DesktopSceneMain);
 
