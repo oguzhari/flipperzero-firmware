@@ -1,0 +1,31 @@
+name: Academia F7
+on:
+  push:
+    branches: [academia-v1]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Test Beybik
+        run: |
+          cc -std=c11 -Wall -Wextra -Werror academia-tests/beybik.c -o /tmp/beybik-test
+          /tmp/beybik-test
+      - name: Build Flipper Zero
+        env:
+          FBT_GIT_SUBMODULE_SHALLOW: "1"
+        run: |
+          ./fbt TARGET_HW=7 DEBUG=0 COMPACT=1 copro_dist updater_package fap_dist
+          find dist -name "*.tgz" -exec tar -tzf {} \; | grep 'update.fuf'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: academia-f7
+          path: dist/**/*.tgz
+          if-no-files-found: error

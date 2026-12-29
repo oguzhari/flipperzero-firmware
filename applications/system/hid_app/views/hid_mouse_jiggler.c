@@ -1,10 +1,12 @@
 #include "hid_mouse_jiggler.h"
-#include <gui/elements.h>
 #include "../hid.h"
+#include "beybik.h"
+#include <toolbox/saved_struct.h>
+#include <stdio.h>
 
-#include "hid_icons.h"
-
-#define TAG "HidMouseJiggler"
+#define BEYBIK_PATH APP_DATA_PATH("beybik.bin")
+#define BEYBIK_MAGIC 0xB7
+#define BEYBIK_VERSION 1
 
 struct HidMouseJiggler {
     View* view;
@@ -13,109 +15,129 @@ struct HidMouseJiggler {
 };
 
 typedef struct {
+    Beybik mouse;
     bool connected;
-    bool running;
-    uint8_t counter;
+    bool dirty;
+    uint8_t row;
 } HidMouseJigglerModel;
 
 static void hid_mouse_jiggler_draw_callback(Canvas* canvas, void* context) {
-    furi_assert(context);
-    HidMouseJigglerModel* model = context;
-
-    // Header
-#ifdef HID_TRANSPORT_BLE
-    if(model->connected) {
-        canvas_draw_icon(canvas, 0, 0, &I_Ble_connected_15x15);
-    } else {
-        canvas_draw_icon(canvas, 0, 0, &I_Ble_disconnected_15x15);
-    }
-#endif
-
+    HidMouseJigglerModel* m = context;
+    Beybik* b = &m->mouse;
+    char text[32];
     canvas_set_font(canvas, FontPrimary);
-    elements_multiline_text_aligned(canvas, 17, 3, AlignLeft, AlignTop, "Mouse Jiggler");
+    canvas_draw_str(canvas, 1, 10, "Beybik Mouse");
     canvas_set_font(canvas, FontSecondary);
-
-    // Ok
-    canvas_draw_icon(canvas, 32, 25, &I_Space_65x18);
-
-    if(model->running) {
-        elements_slightly_rounded_box(canvas, 35, 27, 60, 13);
-        canvas_set_color(canvas, ColorWhite);
+    snprintf(text, sizeof(text), "%02lu:%02lu", (unsigned long)(b->seconds / 60),
+             (unsigned long)(b->seconds % 60));
+    canvas_draw_str_aligned(canvas, 127, 10, AlignRight, AlignBottom, text);
+    canvas_draw_line(canvas, 0, 13, 127, 13);
+    const char* labels[] = {"Aralik", "Adim", "Oto durdur"};
+    for(uint8_t i = 0; i < 3; i++) {
+        uint8_t y = 24 + i * 11;
+        bool selected = !b->running && m->row == i;
+        if(selected) {
+            canvas_draw_box(canvas, 0, y - 9, 128, 11);
+            canvas_set_color(canvas, ColorWhite);
+        }
+        canvas_draw_str(canvas, 3, y, labels[i]);
+        if(i == 0) {
+            snprintf(text, sizeof(text), "< %u sn >", (unsigned)intervals[b->cfg.interval]);
+        } else if(i == 1) {
+            snprintf(text, sizeof(text), "< %u >", (unsigned)distances[b->cfg.distance]);
+        } else if(b->cfg.limit) {
+            snprintf(text, sizeof(text), "< %u dk >", (unsigned)limits[b->cfg.limit]);
+        } else {
+            snprintf(text, sizeof(text), "< Kapali >");
+        }
+        canvas_draw_str_aligned(canvas, 125, y, AlignRight, AlignBottom, text);
+        canvas_set_color(canvas, ColorBlack);
     }
+    canvas_draw_line(canvas, 0, 51, 127, 51);
+    canvas_draw_str(canvas, 1, 62, !m->connected ? "Baglanti yok" :
+                    (b->running ? "OK: Durdur" : "OK: Baslat"));
+    canvas_draw_str_aligned(canvas, 127, 62, AlignRight, AlignBottom, "Geri: Cik");
+}
 
-    canvas_draw_icon(canvas, 43, 29, &I_Ok_btn_9x9);
-
-    if(model->running) {
-        elements_multiline_text_aligned(canvas, 60, 37, AlignLeft, AlignBottom, "Stop");
-    } else {
-        elements_multiline_text_aligned(canvas, 60, 37, AlignLeft, AlignBottom, "Start");
-    }
-    canvas_set_color(canvas, ColorBlack);
-
-    // Back
-    canvas_draw_icon(canvas, 0, 54, &I_Pin_back_arrow_10x8);
-    elements_multiline_text_aligned(canvas, 13, 62, AlignLeft, AlignBottom, "Exit");
+static bool beybik_connected(HidMouseJigglerModel* m) {
+#ifdef HID_TRANSPORT_USB
+    UNUSED(m);
+    return furi_hal_hid_is_connected();
+#else
+    return m->connected;
+#endif
 }
 
 static void hid_mouse_jiggler_timer_callback(void* context) {
-    furi_assert(context);
-    HidMouseJiggler* hid_mouse_jiggler = context;
-    with_view_model(
-        hid_mouse_jiggler->view,
-        HidMouseJigglerModel * model,
-        {
-            if(model->running) {
-                model->counter++;
-                hid_hal_mouse_move(
-                    hid_mouse_jiggler->hid,
-                    (model->counter % 2 == 0) ? MOUSE_MOVE_SHORT : -MOUSE_MOVE_SHORT,
-                    0);
-            }
-        },
-        false);
+    HidMouseJiggler* app = context;
+    bool redraw = false;
+    with_view_model(app->view, HidMouseJigglerModel * m, {
+        bool connected = beybik_connected(m);
+        redraw = m->mouse.running || m->connected != connected;
+        m->connected = connected;
+        int8_t dx = beybik_update(
+            &m->mouse, m->connected, furi_get_tick(), furi_kernel_get_tick_frequency());
+        if(dx) hid_hal_mouse_move(app->hid, dx, 0);
+    }, redraw);
 }
 
 static void hid_mouse_jiggler_enter_callback(void* context) {
-    furi_assert(context);
-    HidMouseJiggler* hid_mouse_jiggler = context;
-
-    furi_timer_start(hid_mouse_jiggler->timer, 500);
+    HidMouseJiggler* app = context;
+    BeybikSettings cfg = {0};
+    if(!saved_struct_load(BEYBIK_PATH, &cfg, sizeof(cfg), BEYBIK_MAGIC, BEYBIK_VERSION) ||
+       !beybik_valid(cfg)) {
+        cfg = (BeybikSettings){.interval = 2, .distance = 0, .limit = 2};
+    }
+    with_view_model(app->view, HidMouseJigglerModel * m, {
+        m->mouse = (Beybik){.cfg = cfg};
+        m->dirty = false;
+        m->row = 0;
+    }, true);
+    furi_timer_start(app->timer, furi_ms_to_ticks(250));
 }
 
 static void hid_mouse_jiggler_exit_callback(void* context) {
-    furi_assert(context);
-    HidMouseJiggler* hid_mouse_jiggler = context;
-    furi_timer_stop(hid_mouse_jiggler->timer);
+    HidMouseJiggler* app = context;
+    furi_timer_stop(app->timer);
+    BeybikSettings cfg;
+    bool dirty;
+    with_view_model(app->view, HidMouseJigglerModel * m, {
+        m->mouse.running = false;
+        cfg = m->mouse.cfg;
+        dirty = m->dirty;
+    }, false);
+    if(dirty && !saved_struct_save(BEYBIK_PATH, &cfg, sizeof(cfg), BEYBIK_MAGIC, BEYBIK_VERSION)) {
+        FURI_LOG_W("Beybik", "Settings save failed");
+    }
 }
 
 static bool hid_mouse_jiggler_input_callback(InputEvent* event, void* context) {
-    furi_assert(context);
-    HidMouseJiggler* hid_mouse_jiggler = context;
-
-    bool consumed = false;
-
-    if(event->type == InputTypeShort) {
-        with_view_model(
-            hid_mouse_jiggler->view,
-            HidMouseJigglerModel * model,
-            {
-                switch(event->key) {
-                case InputKeyOk:
-                    model->running = !model->running;
-                    consumed = true;
-                    break;
-                case InputKeyBack:
-                    model->running = false;
-                    break;
-                default:
-                    consumed = true;
-                    break;
-                }
-            },
-            true);
-    }
-
-    return consumed;
+    HidMouseJiggler* app = context;
+    if(event->type != InputTypeShort) return false;
+    with_view_model(app->view, HidMouseJigglerModel * m, {
+        Beybik* b = &m->mouse;
+        if(event->key == InputKeyBack) {
+            b->running = false;
+        } else if(event->key == InputKeyOk) {
+            if(b->running) {
+                b->running = false;
+            } else if(beybik_connected(m)) {
+                beybik_start(b, furi_get_tick());
+            }
+        } else if(!b->running) {
+            if(event->key == InputKeyUp || event->key == InputKeyDown) {
+                m->row = (m->row + (event->key == InputKeyUp ? 2 : 1)) % 3;
+            } else if(event->key == InputKeyLeft || event->key == InputKeyRight) {
+                uint8_t* value = m->row == 0 ? &b->cfg.interval :
+                                 (m->row == 1 ? &b->cfg.distance : &b->cfg.limit);
+                uint8_t n = m->row == 0 ? sizeof(intervals) :
+                            (m->row == 1 ? sizeof(distances) : sizeof(limits));
+                *value = (*value + (event->key == InputKeyRight ? 1 : n - 1)) % n;
+                m->dirty = true;
+            }
+        }
+    }, true);
+    return event->key != InputKeyBack;
 }
 
 HidMouseJiggler* hid_mouse_jiggler_alloc(Hid* hid) {
@@ -159,6 +181,6 @@ void hid_mouse_jiggler_set_connected_status(HidMouseJiggler* hid_mouse_jiggler, 
     with_view_model(
         hid_mouse_jiggler->view,
         HidMouseJigglerModel * model,
-        { model->connected = connected; },
+        { model->connected = connected; if(!connected) model->mouse.running = false; },
         true);
 }

@@ -51,7 +51,7 @@ void hid_scene_start_on_enter(void* context) {
         app);
     submenu_add_item(
         app->submenu,
-        "Mouse Jiggler",
+        "Beybik Mouse",
         HidSubmenuIndexMouseJiggler,
         hid_scene_start_submenu_callback,
         app);
