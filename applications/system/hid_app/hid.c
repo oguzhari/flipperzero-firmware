@@ -1,4 +1,5 @@
 #include "hid.h"
+#include <string.h>
 #include <extra_profiles/hid_profile.h>
 #include <profiles/serial_profile.h>
 #include "views.h"
@@ -39,6 +40,7 @@ static void bt_hid_connection_status_changed_callback(BtStatus status, void* con
     const bool connected = (status == BtStatusConnected);
     notification_internal_message(
         hid->notifications, connected ? &sequence_set_blue_255 : &sequence_reset_blue);
+    hid->linked = connected;
     hid_keynote_set_connected_status(hid->hid_keynote, connected);
     hid_keyboard_set_connected_status(hid->hid_keyboard, connected);
     hid_media_set_connected_status(hid->hid_media, connected);
@@ -83,6 +85,7 @@ Hid* hid_alloc() {
     app->popup = popup_alloc();
     view_dispatcher_add_view(app->view_dispatcher, HidViewPopup, popup_get_view(app->popup));
 
+    presenter_init(app);
     // Keynote view
     app->hid_keynote = hid_keynote_alloc(app);
     view_dispatcher_add_view(
@@ -128,6 +131,7 @@ Hid* hid_alloc() {
 void hid_free(Hid* app) {
     furi_assert(app);
 
+    presenter_destroy(app);
     // Reset notification
 #ifdef HID_TRANSPORT_BLE
     notification_internal_message(app->notifications, &sequence_reset_blue);
@@ -182,6 +186,11 @@ int32_t hid_usb_app(void* p) {
 
     scene_manager_next_scene(app->scene_manager, HidSceneStart);
 
+    if(p && (strcmp(p, "beybik") == 0 || strcmp(p, "present") == 0)) {
+        scene_manager_set_scene_state(app->scene_manager, HidSceneMain,
+            strcmp(p, "beybik") == 0 ? HidViewMouseJiggler : HidViewPresenter);
+        scene_manager_next_scene(app->scene_manager, HidSceneMain);
+    }
     view_dispatcher_run(app->view_dispatcher);
 
     furi_hal_usb_set_config(usb_mode_prev, NULL);
@@ -225,6 +234,11 @@ int32_t hid_ble_app(void* p) {
 
     scene_manager_next_scene(app->scene_manager, HidSceneStart);
 
+    if(p && (strcmp(p, "beybik") == 0 || strcmp(p, "present") == 0)) {
+        scene_manager_set_scene_state(app->scene_manager, HidSceneMain,
+            strcmp(p, "beybik") == 0 ? HidViewMouseJiggler : HidViewPresenter);
+        scene_manager_next_scene(app->scene_manager, HidSceneMain);
+    }
     view_dispatcher_run(app->view_dispatcher);
 
     bt_set_status_changed_callback(app->bt, NULL, NULL);

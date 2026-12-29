@@ -1,5 +1,6 @@
 typedef enum {
     HidViewSubmenu,
+    HidViewPresenter,
     HidViewKeynote,
     HidViewKeyboard,
     HidViewMedia,

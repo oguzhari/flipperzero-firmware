@@ -42,6 +42,9 @@ struct Hid {
     Submenu* submenu;
     DialogEx* dialog;
     Popup* popup;
+    View* presenter;
+    bool presenting;
+    bool linked;
     HidKeynote* hid_keynote;
     HidKeyboard* hid_keyboard;
     HidMedia* hid_media;
@@ -51,6 +54,8 @@ struct Hid {
     HidTikTok* hid_tiktok;
 };
 
+void presenter_init(Hid* app);
+void presenter_destroy(Hid* app);
 void bt_hid_remove_pairing(Hid* app);
 
 void hid_hal_keyboard_press(Hid* instance, uint16_t event);

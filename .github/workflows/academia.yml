@@ -14,10 +14,12 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
-      - name: Test Beybik
+      - name: Test device timers
         run: |
           cc -std=c11 -Wall -Wextra -Werror academia-tests/beybik.c -o /tmp/beybik-test
           /tmp/beybik-test
+          cc -std=c11 -Wall -Wextra -Werror academia-tests/talk.c -o /tmp/talk-test
+          /tmp/talk-test
       - name: Build Flipper Zero
         env:
           FBT_GIT_SUBMODULE_SHALLOW: "1"

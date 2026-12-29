@@ -2,6 +2,7 @@
 #include "../views.h"
 
 enum HidSubmenuIndex {
+    HidSubmenuIndexPresenter,
     HidSubmenuIndexKeynote,
     HidSubmenuIndexKeynoteVertical,
     HidSubmenuIndexKeyboard,
@@ -21,6 +22,8 @@ static void hid_scene_start_submenu_callback(void* context, uint32_t index) {
 
 void hid_scene_start_on_enter(void* context) {
     Hid* app = context;
+    submenu_add_item(
+        app->submenu, "Akademik Sunum", HidSubmenuIndexPresenter, hid_scene_start_submenu_callback, app);
     submenu_add_item(
         app->submenu, "Keynote", HidSubmenuIndexKeynote, hid_scene_start_submenu_callback, app);
     submenu_add_item(
@@ -80,6 +83,9 @@ bool hid_scene_start_on_event(void* context, SceneManagerEvent event) {
             HidView view_id;
 
             switch(event.event) {
+            case HidSubmenuIndexPresenter:
+                view_id = HidViewPresenter;
+                break;
             case HidSubmenuIndexKeynote:
                 view_id = HidViewKeynote;
                 hid_keynote_set_orientation(app->hid_keynote, false);

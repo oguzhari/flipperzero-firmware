@@ -1,0 +1,10 @@
+App(
+    appid="academia",
+    name="Academia",
+    apptype=FlipperAppType.EXTERNAL,
+    entry_point="academia_app",
+    stack_size=4096,
+    targets=["f7"],
+    fap_category="Tools",
+    fap_version="1.0",
+)

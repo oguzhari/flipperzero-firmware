@@ -100,9 +100,20 @@ static uint32_t loader_menu_exit(void* context) {
     return VIEW_NONE;
 }
 
+static void academia_launch(void* context, uint32_t index) {
+    UNUSED(context);
+    Loader* loader = furi_record_open(RECORD_LOADER);
+    loader_start_with_gui_error(loader,
+        index ? "/ext/apps/USB/hid_usb.fap" : "/ext/apps/Tools/academia.fap",
+        index ? "beybik" : NULL);
+    furi_record_close(RECORD_LOADER);
+}
+
 static void loader_menu_build_menu(LoaderMenuApp* app, LoaderMenu* menu) {
     size_t i;
 
+    menu_add_item(app->primary_menu, "Academia", &A_Plugins_14, 0, academia_launch, NULL);
+    menu_add_item(app->primary_menu, "Beybik Mouse", &A_Plugins_14, 1, academia_launch, NULL);
     for(i = 0; i < FLIPPER_EXTERNAL_APPS_COUNT; i++) {
         menu_add_item(
             app->primary_menu,
@@ -123,10 +134,10 @@ static void loader_menu_build_menu(LoaderMenuApp* app, LoaderMenu* menu) {
             (void*)menu);
     }
     menu_add_item(
-        app->primary_menu, "Settings", &A_Settings_14, i++, loader_menu_switch_to_settings, app);
+        app->primary_menu, "Ayarlar", &A_Settings_14, i++, loader_menu_switch_to_settings, app);
     menu_add_item(
         app->primary_menu,
-        LOADER_APPLICATIONS_NAME,
+        "Uygulamalar",
         &A_Plugins_14,
         i++,
         loader_menu_applications_callback,
